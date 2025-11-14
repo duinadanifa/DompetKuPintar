@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi Uang Saku - Diagram Juring Interaktif</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: "Poppins", sans-serif;
+      background-color: #f4f7fa;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 90%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 20px;
+    }
+
+    h1 {
+      color: #2c3e50;
+      margin: 0;
+    }
+
+    #tanggal {
+      font-weight: bold;
+      color: #555;
+    }
+
+    .container {
+      background: #fff;
+      padding: 20px;
+      margin-top: 20px;
+      width: 90%;
+      max-width: 800px;
+      border-radius: 15px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    label {
+      font-weight: 600;
+      display: block;
+      margin-top: 10px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    button {
+      margin-top: 15px;
+      background: #3498db;
+      color: white;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #2980b9;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+
+    th, td {
+      border-bottom: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+    }
+
+    th {
+      background: #3498db;
+      color: white;
+    }
+
+    #peringatan {
+      color: red;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    canvas {
+      margin-top: 20px;
+      max-width: 400px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Simulasi Uang Saku</h1>
+    <div id="tanggal"></div>
+  </header>
+
+  <div class="container">
+    <label>Saldo Awal:</label>
+    <input type="number" id="saldoAwal" placeholder="Masukkan saldo awal..." />
+
+    <label>Batas Pengeluaran Maksimal:</label>
+    <input type="number" id="batasPengeluaran" placeholder="Masukkan batas pengeluaran..." />
+
+    <label>Keterangan Pengeluaran:</label>
+    <input type="text" id="keterangan" placeholder="Misal: Jajan, Transport, dll" />
+
+    <label>Nominal Pengeluaran:</label>
+    <input type="number" id="nominal" placeholder="Masukkan nominal pengeluaran..." />
+
+    <label>Jenis Pengeluaran:</label>
+    <select id="jenis">
+      <option value="Harian">Harian</option>
+      <option value="Transport">Transport</option>
+      <option value="Hiburan">Hiburan</option>
+      <option value="Tabungan">Tabungan</option>
+    </select>
+
+    <button onclick="tambahPengeluaran()">Tambah Pengeluaran</button>
+
+    <p id="peringatan"></p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Keterangan</th>
+          <th>Nominal</th>
+          <th>Jenis</th>
+        </tr>
+      </thead>
+      <tbody id="tabelBody"></tbody>
+    </table>
+
+    <canvas id="diagramJuring"></canvas>
+  </div>
+
+  <script>
+    const tanggal = document.getElementById("tanggal");
+    const today = new Date();
+    tanggal.textContent = today.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+
+    let saldoAwal = localStorage.getItem("saldoAwal") ? parseFloat(localStorage.getItem("saldoAwal")) : 0;
+    let batasPengeluaran = localStorage.getItem("batasPengeluaran") ? parseFloat(localStorage.getItem("batasPengeluaran")) : 0;
+    let pengeluaranList = localStorage.getItem("pengeluaranList") ? JSON.parse(localStorage.getItem("pengeluaranList")) : [];
+
+    document.getElementById("saldoAwal").value = saldoAwal;
+    document.getElementById("batasPengeluaran").value = batasPengeluaran;
+
+    const ctx = document.getElementById("diagramJuring").getContext("2d");
+    let chart;
+
+    function renderChart() {
+      const labels = pengeluaranList.map(p => p.keterangan);
+      const data = pengeluaranList.map(p => p.nominal);
+
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: "pie",
+        data: {
+          labels: labels,
+          datasets: [{
+            label: "Pengeluaran",
+            data: data,
+            backgroundColor: [
+              "#f39c12", "#3498db", "#2ecc71", "#9b59b6", "#e74c3c", "#1abc9c"
+            ],
+            borderColor: "#fff",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const total = data.reduce((a, b) => a + b, 0);
+                  const persen = ((ctx.raw / total) * 100).toFixed(1);
+                  const sudut = (ctx.raw / total * 360).toFixed(0);
+                  return `${ctx.label}: Rp${ctx.raw.toLocaleString()} (${persen}% ≈ ${sudut}°)`;
+                }
+              }
+            },
+            legend: {
+              position: "bottom"
+            },
+            title: {
+              display: true,
+              text: "Diagram Juring Pengeluaran (Setiap Juring = Sudut Pengeluaran)"
+            }
+          }
+        }
+      });
+    }
+
+    function simpanData() {
+      localStorage.setItem("saldoAwal", saldoAwal);
+      localStorage.setItem("batasPengeluaran", batasPengeluaran);
+      localStorage.setItem("pengeluaranList", JSON.stringify(pengeluaranList));
+    }
+
+    function tambahPengeluaran() {
+      saldoAwal = parseFloat(document.getElementById("saldoAwal").value);
+      batasPengeluaran = parseFloat(document.getElementById("batasPengeluaran").value);
+      const keterangan = document.getElementById("keterangan").value;
+      const nominal = parseFloat(document.getElementById("nominal").value);
+      const jenis = document.getElementById("jenis").value;
+
+      if (!keterangan || isNaN(nominal) || nominal <= 0) return alert("Masukkan data dengan benar!");
+
+      pengeluaranList.push({ keterangan, nominal, jenis });
+      renderTabel();
+      renderChart();
+      simpanData();
+      cekBatas();
+    }
+
+    function renderTabel() {
+      const body = document.getElementById("tabelBody");
+      body.innerHTML = "";
+      pengeluaranList.forEach(p => {
+        const row = `<tr><td>${p.keterangan}</td><td>Rp${p.nominal.toLocaleString()}</td><td>${p.jenis}</td></tr>`;
+        body.innerHTML += row;
+      });
+    }
+
+    function cekBatas() {
+      const totalPengeluaran = pengeluaranList.reduce((a, b) => a + b.nominal, 0);
+      const peringatan = document.getElementById("peringatan");
+      if (totalPengeluaran > batasPengeluaran) {
+        peringatan.textContent = "⚠️ Pengeluaran telah melebihi batas!";
+      } else {
+        peringatan.textContent = "";
+      }
+    }
+
+    renderTabel();
+    renderChart();
+    cekBatas();
+  </script>
+</body>
+</html>
